@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Marcador de Fútbol</title>
+    <style>
+        /* ---------- ESTILOS ---------- */
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Arial Black',Arial,sans-serif;background:linear-gradient(135deg,#1e3c72 0%,#2a5298 100%);display:flex;flex-direction:column;min-height:100vh;overflow-x:hidden;transition:background .5s}
+        .main-display{display:flex;padding:20px;gap:20px;flex:1;align-items:center;justify-content:center}
+        .clock-container,.scoreboard-container{flex:1;background:rgba(0,0,0,.7);border-radius:20px;padding:30px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5);transition:all .3s}
+        .clock{font-size:4rem;color:#00ff00;font-weight:bold;text-shadow:0 0 20px #00ff00;font-family:'Courier New',monospace;transition:all .3s}
+        .period{font-size:1.5rem;color:#fff;margin-top:10px;transition:all .3s}
+        .team{display:flex;align-items:center;justify-content:space-between;margin:15px 0;padding:15px;border-radius:10px;transition:all .3s;color:#000}
+        .team-name{font-size:1.8rem;font-weight:bold;flex:1;text-align:left;transition:all .3s}
+        .score{font-size:3.5rem;font-weight:bold;min-width:80px;text-align:center;text-shadow:2px 2px 5px rgba(0,0,0,.5);transition:all .3s}
+        .controls{background:rgba(255,255,255,.95);padding:20px;border-radius:20px 20px 0 0;box-shadow:0 -5px 20px rgba(0,0,0,.3)}
+        .control-section{margin-bottom:20px}
+        .control-section h3{color:#1e3c72;margin-bottom:10px;font-size:1.1rem}
+        .videos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;width:100%;max-width:1000px;margin-left:auto;margin-right:auto}
+        .video-container{width:100%;aspect-ratio:16/9}
+        .video-container iframe{width:100%;height:100%;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,0.3)}
+        .button-group{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+        button{padding:12px 20px;font-size:1rem;font-weight:bold;border:none;border-radius:10px;cursor:pointer;transition:all .3s;box-shadow:0 4px 10px rgba(0,0,0,.2)}
+        button:active{transform:scale(.95)}
+        button:disabled{opacity:.5;cursor:not-allowed}
+        .btn-primary{background:#4CAF50;color:#fff}
+        .btn-primary:hover:not(:disabled){background:#45a049}
+        .btn-danger{background:#f44336;color:#fff}
+        .btn-danger:hover:not(:disabled){background:#da190b}
+        .btn-secondary{background:#2196F3;color:#fff}
+        .btn-secondary:hover:not(:disabled){background:#0b7dda}
+        .btn-warning{background:#ff9800;color:#fff}
+        .btn-warning:hover:not(:disabled){background:#e68900}
+        .btn-info{background:#9c27b0;color:#fff}
+        .btn-info:hover:not(:disabled){background:#7b1fa2}
+        input[type=text]{padding:10px;border:2px solid #ddd;border-radius:8px;font-size:1rem;margin:5px;width:180px}
+        input[type=color]{width:50px;height:40px;cursor:pointer;border:none;border-radius:5px;padding:0;background:none}
+        select{cursor:pointer;padding:10px 15px;border-radius:8px;border:2px solid #ddd}
+        .team-config,.appearance-config,.sound-config{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin:10px 0}
+        .game-controls{display:flex;gap:10px;justify-content:center;margin-top:15px;flex-wrap:wrap}
+        .paused-indicator{display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(255,152,0,.95);color:#fff;padding:20px 40px;border-radius:15px;font-size:2rem;font-weight:bold;box-shadow:0 10px 40px rgba(0,0,0,.7);z-index:1000;animation:pulse 1.5s infinite}
+        @keyframes pulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.05)}}
+        @media (max-width:768px){.main-display{flex-direction:column;padding:10px}.clock{font-size:3rem}.team-name{font-size:1.3rem}.score{font-size:2.5rem}input[type=text]{width:140px}}
+    </style>
+</head>
+<body class="theme-classic font-digital">
+    <div class="main-display">
+        <div class="clock-container">
+            <div class="clock" id="clock">00:00</div>
+            <div class="period" id="period">PREPARADO</div>
+            <div class="paused-indicator" id="pausedIndicator">⏸ PAUSADO</div>
+        </div>
+        <div class="scoreboard-container">
+            <div class="team" id="team1-display" style="background: linear-gradient(to right, #ff0000, #ffffff);">
+                <span class="team-name" id="team1-name">EQUIPO LOCAL</span>
+                <span class="score" id="score1">0</span>
+            </div>
+            <div class="team" id="team2-display" style="background: linear-gradient(to right, #0000ff, #ffffff);">
+                <span class="team-name" id="team2-name">EQUIPO VISITANTE</span>
+                <span class="score" id="score2">0</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="control-section">
+            <h3>⚽ Control de Goles</h3>
+            <div class="button-group">
+                <button class="btn-primary" onclick="addGoal(1)">GOL Equipo 1</button>
+                <button class="btn-danger" onclick="removeGoal(1)">-1 Equipo 1</button>
+                <button class="btn-primary" onclick="addGoal(2)">GOL Equipo 2</button>
+                <button class="btn-danger" onclick="removeGoal(2)">-1 Equipo 2</button>
+            </div>
+        </div>
+
+        <div class="control-section">
+            <h3>⌛ Control de Tiempo</h3>
+            <div class="game-controls">
+                <button class="btn-secondary" id="startBtn" onclick="startMatch()">▶ INICIAR PARTIDO</button>
+                <button class="btn-warning" id="pauseBtn" onclick="togglePause()" disabled>⏸ PAUSAR</button>
+                <button class="btn-secondary" id="resumeHalfBtn" onclick="resumeSecondHalf()" disabled>▶ REANUDAR 2ª PARTE</button>
+                <button class="btn-danger" onclick="resetMatch()">🔄 REINICIAR</button>
+            </div>
+        </div>
+
+        <div class="control-section">
+            <h3>🎵 Personalización de Sonido</h3>
+            <div class="sound-config">
+                <select id="ambienteSelect">
+                    <option value="ambiente.mp3">Estadio Clásico</option>
+                    <option value="latino.mp3">Ambiente Latino</option>
+                    <option value="madrid.mp3">Estadio Madrid</option>
+                    <option value="barcelona.mp3">Camp Nou</option>
+                    <option value="arab.mp3">Arabian Stadium</option>
+                    <option value="japan.mp3">Japan Stadium</option>
+                </select>
+                <select id="golSelect">
+                    <option value="gol.mp3">Gol Clásico</option>
+                    <option value="gol latino.mp3">Gol Latino</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="control-section">
+            <h3>🎨 Personalizar Equipos</h3>
+            <div class="team-config">
+                <input type="text" id="team1-input" placeholder="Nombre Equipo 1" value="EQUIPO LOCAL">
+                <input type="color" id="team1-color1" value="#ff0000" title="Color 1">
+                <input type="color" id="team1-color2" value="#ffffff" title="Color 2">
+                <button class="btn-secondary" onclick="updateTeam(1)">Actualizar</button>
+            </div>
+            <div class="team-config">
+                <input type="text" id="team2-input" placeholder="Nombre Equipo 2" value="EQUIPO VISITANTE">
+                <input type="color" id="team2-color1" value="#0000ff" title="Color 1">
+                <input type="color" id="team2-color2" value="#ffffff" title="Color 2">
+                <button class="btn-secondary" onclick="updateTeam(2)">Actualizar</button>
+            </div>
+        </div>
+
+        <div class="control-section">
+            <h3>🎭 Personalizar Apariencia</h3>
+            <div class="appearance-config">
+                <select id="themeSelect" onchange="changeTheme()">
+                    <option value="classic">🌊 Clásico Azul</option>
+                    <option value="night">🌙 Noche Oscura</option>
+                    <option value="grass">🌱 Césped Verde</option>
+                    <option value="fire">🔥 Fuego Rojo</option>
+                    <option value="ocean">🌊 Océano Profundo</option>
+                </select>
+                <select id="fontSelect" onchange="changeFont()">
+                    <option value="digital">🔢 Digital</option>
+                    <option value="modern">✨ Moderna</option>
+                    <option value="bold">💪 Negrita</option>
+                    <option value="rounded">🎯 Redondeada</option>
+                </select>
+                <select id="borderSelect" onchange="changeBorder()">
+                    <option value="none">Sin borde</option>
+                    <option value="neon">💚 Neón Verde</option>
+                    <option value="solid">⬜ Sólido Blanco</option>
+                    <option value="double">👑 Doble Dorado</option>
+                    <option value="glow">✨ Brillo Suave</option>
+                </select>
+                <input type="color" id="clockColorPicker" value="#00ff00" title="Color del Reloj" onchange="changeClockColor()">
+            </div>
+        <div class="control-section">
+            <h3>📺 Contenido Multimedia</h3>
+            <div class="videos-grid">
+                <div class="video-item">
+                    <div class="sound-config" style="margin-bottom: 10px;">
+                        <select id="videoSelect" onchange="changeVideo(1)">
+                            <option value="G0ty_mUEvuY">Champions League</option>
+                            <option value="3aWh3I0EhY4">Europa League</option>
+                            <option value="2ZJs7vNpfMQ">Libertadores</option>
+                            <option value="LP9NYutSM1k">Asia AFC</option>
+                            <option value="au3ctehSo_w">Africa CAF Champions</option>
+                            <option value="Qi_6aB3S6XI">Concachampions</option>
+                            <option value="3J03bPGJS50">Qatar 2022</option>
+                        </select>
+                    </div>
+                    <div class="video-container">
+                        <iframe id="ytPlayer1" src="https://www.youtube.com/embed/G0ty_mUEvuY" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                    </div>
+                </div>
+                <div class="video-item">
+                    <div class="sound-config" style="margin-bottom: 10px;">
+                        <select id="videoSelect2" onchange="changeVideo(2)">
+                            <option value="vkbrTSNdOVA">Ultras</option>
+                            <option value="Z7k4yMVu8T4">Scotland</option>
+                            <option value="H9YlnHfI4D0">Greek</option>
+                            <option value="Go-jJlGd1so">Liverpool</option>
+                            <option value="xEY73IvXPCw">Bayern</option>
+                        </select>
+                    </div>
+                    <div class="video-container">
+                        <iframe id="ytPlayer2" src="https://www.youtube.com/embed/vkbrTSNdOVA" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ---------- VARIABLES ---------- */
+        let score1 = 0, score2 = 0, currentMinute = 0, currentSecond = 0, period = 0;
+        let gameInterval = null, extraTime = 0, isPaused = false, isHalfTime = false;
+        const REAL_TIME_HALF = 8 * 60 * 1000;
+        const SIMULATED_TIME_HALF = 45 * 60;
+        const TIME_MULTIPLIER = SIMULATED_TIME_HALF / (REAL_TIME_HALF / 1000);
+
+        /* ---------- AUDIO MP3 ---------- */
+        const sounds = {
+            pitido: new Audio('/sonidos/pitido.mp3'),
+            final:  new Audio('/sonidos/final.mp3')
+        };
+        sounds.pitido.volume = 0.6;
+        sounds.final.volume  = 0.7;
+
+        let ambienteAudio = null;
+        let golAudio = null;
+
+        function playSound(name) {
+            if (name === 'gol') {
+                const selectedGol = document.getElementById('golSelect').value;
+                // Pre-cargar el audio de gol si no existe
+                const gol = new Audio(`/sonidos/${encodeURIComponent(selectedGol)}`);
+                gol.volume = 0.9;
+                gol.play().catch(e => console.warn("Audio de gol no disponible o bloqueado:", selectedGol));
+            } else {
+                const s = sounds[name];
+                if (s) {
+                    s.currentTime = 0;
+                    s.play().catch(e => console.warn("Audio no disponible o bloqueado:", name));
+                }
+            }
+        }
+
+        /* ---------- RELOJ / PERIODO ---------- */
+        function updateClock() {
+            const m = Math.floor(currentMinute), s = Math.floor(currentSecond);
+            document.getElementById('clock').textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+        function updatePeriod() {
+            const el = document.getElementById('period');
+            if (period === 1) el.textContent = currentMinute >= 45 ? `1ª PARTE - 45+${Math.floor(currentMinute - 45)}'` : 'PRIMERA PARTE';
+            else if (period === 2) el.textContent = '⏸ DESCANSO';
+            else if (period === 3) el.textContent = currentMinute >= 90 ? `2ª PARTE - 90+${Math.floor(currentMinute - 90)}'` : 'SEGUNDA PARTE';
+            else if (period === 4) el.textContent = '🏁 FINAL DEL PARTIDO';
+            else el.textContent = 'PREPARADO';
+        }
+
+        /* ---------- ACCIONES ---------- */
+        function addGoal(team) {
+            if (team === 1) { score1++; document.getElementById('score1').textContent = score1; }
+            else { score2++; document.getElementById('score2').textContent = score2; }
+            playSound('gol');
+        }
+        function removeGoal(team) {
+            if (team === 1 && score1 > 0) { score1--; document.getElementById('score1').textContent = score1; }
+            else if (team === 2 && score2 > 0) { score2--; document.getElementById('score2').textContent = score2; }
+        }
+
+        function startMatch() {
+            if (period === 0) {
+                const selectedAmbiente = document.getElementById('ambienteSelect').value;
+                ambienteAudio = new Audio(`/sonidos/${encodeURIComponent(selectedAmbiente)}`);
+                ambienteAudio.loop = true;
+                ambienteAudio.volume = 0.4;
+
+                period = 1; currentMinute = 0; currentSecond = 0;
+                updatePeriod(); startTimer();
+                ambienteAudio.play().catch(() => {
+                    document.addEventListener('click', () => {
+                        if (ambienteAudio) ambienteAudio.play();
+                    }, { once: true });
+                });
+                playSound('pitido');
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('pauseBtn').disabled = false;
+                document.getElementById('ambienteSelect').disabled = true;
+                document.getElementById('golSelect').disabled = true;
+            }
+        }
+
+        function startTimer() {
+            gameInterval = setInterval(() => {
+                if (!isPaused) {
+                    currentSecond += 1 * TIME_MULTIPLIER;
+                    if (currentSecond >= 60) { currentMinute++; currentSecond = 0; }
+                    if (period === 1 && currentMinute >= 45 && !isHalfTime) {
+                        isHalfTime = true; pauseMatch(); period = 2; updatePeriod(); playSound('pitido');
+                        document.getElementById('pauseBtn').disabled = true;
+                        document.getElementById('resumeHalfBtn').disabled = false;
+                    } else if (period === 3 && currentMinute >= 90) {
+                        clearInterval(gameInterval); period = 4; updatePeriod(); if(ambienteAudio) ambienteAudio.pause();
+                        playSound('final'); document.getElementById('pauseBtn').disabled = true;
+                    }
+                    updateClock();
+                }
+            }, 1000);
+        }
+
+        function togglePause() {
+            isPaused = !isPaused;
+            document.getElementById('pausedIndicator').style.display = isPaused ? 'block' : 'none';
+            document.getElementById('pauseBtn').textContent = isPaused ? '▶ REANUDAR' : '⏸ PAUSAR';
+            if (isPaused) { if(ambienteAudio) ambienteAudio.pause(); } else { if(ambienteAudio) ambienteAudio.play().catch(()=>{}); }
+        }
+
+        function pauseMatch() { isPaused = true; clearInterval(gameInterval); if(ambienteAudio) ambienteAudio.pause(); }
+
+        function resumeSecondHalf() {
+            period = 3; currentMinute = 45; currentSecond = 0; isPaused = false; isHalfTime = false;
+            updatePeriod(); updateClock(); startTimer(); if(ambienteAudio) ambienteAudio.play().catch(()=>{}); playSound('pitido');
+            document.getElementById('resumeHalfBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = false;
+            document.getElementById('pauseBtn').textContent = '⏸ PAUSAR';
+        }
+
+        function resetMatch() { location.reload(); }
+
+        function updateTeam(n) {
+            const name = document.getElementById(`team${n}-input`).value;
+            const c1 = document.getElementById(`team${n}-color1`).value;
+            const c2 = document.getElementById(`team${n}-color2`).value;
+            document.getElementById(`team${n}-name`).textContent = name;
+            document.getElementById(`team${n}-display`).style.background = `linear-gradient(to right, ${c1}, ${c2})`;
+        }
+
+        function changeTheme() {
+            document.body.className = `theme-${document.getElementById('themeSelect').value} font-${document.getElementById('fontSelect').value} border-${document.getElementById('borderSelect').value}`;
+        }
+        function changeFont() { changeTheme(); }
+        function changeBorder() { changeTheme(); }
+        function changeClockColor() {
+            const color = document.getElementById('clockColorPicker').value;
+            const clock = document.getElementById('clock');
+            clock.style.color = color;
+            clock.style.textShadow = `0 0 20px ${color}`;
+        }
+
+        function changeVideo(playerNum) {
+            const selectId = playerNum === 1 ? 'videoSelect' : 'videoSelect2';
+            const playerId = playerNum === 1 ? 'ytPlayer1' : 'ytPlayer2';
+            const videoId = document.getElementById(selectId).value;
+            const player = document.getElementById(playerId);
+            player.src = `https://www.youtube.com/embed/${videoId}`;
+        }
+    </script>
+</body>
+</html>
